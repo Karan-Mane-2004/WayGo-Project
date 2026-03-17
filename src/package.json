@@ -1,0 +1,38 @@
+{
+  "name": "quickmove-express-delivery-app",
+  "version": "1.0.0",
+  "description": "Auto Rickshaw Delivery Application - Mobile web app for delivery services",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "motion": "^11.11.17",
+    "lucide-react": "^0.460.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.3",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "tailwindcss": "^4.0.0",
+    "autoprefixer": "^10.4.20"
+  },
+  "keywords": [
+    "delivery",
+    "auto-rickshaw",
+    "logistics",
+    "react",
+    "mobile-app",
+    "typescript",
+    "tailwind"
+  ],
+  "author": "QuickMove Express",
+  "license": "MIT"
+}
