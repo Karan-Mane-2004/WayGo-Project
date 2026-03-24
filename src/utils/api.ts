@@ -1,4 +1,3 @@
-import { projectId, publicAnonKey } from './supabase/info';
 import { 
   localUserApi, 
   localOrderApi, 
@@ -6,7 +5,10 @@ import {
   initializeDemoData 
 } from './localStorage';
 
-const API_BASE_URL = `https://${projectId}.supabase.co/functions/v1/make-server-47828790`;
+// New backend (Express) base URL.
+// Override with VITE_API_BASE_URL in `.env.local` if needed.
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || `http://localhost:5000/make-server-47828790`;
 
 // Track if backend is available
 let backendAvailable: boolean | null = null;
@@ -24,7 +26,6 @@ async function checkBackendHealth(): Promise<boolean> {
     const timeoutId = setTimeout(() => controller.abort(), 3000); // 3 second timeout
 
     const response = await fetch(`${API_BASE_URL}/health`, {
-      headers: { 'Authorization': `Bearer ${publicAnonKey}` },
       signal: controller.signal,
     });
 
@@ -67,7 +68,6 @@ async function apiCall<T = any>(
       ...options,
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${publicAnonKey}`,
         ...options.headers,
       },
       signal: controller.signal,

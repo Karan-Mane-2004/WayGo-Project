@@ -12,76 +12,110 @@ CREATE TABLE kv_store_47828790 (
 // This file provides a simple key-value interface for storing Figma Make data. It should be adequate for most small-scale use cases.
 import { createClient } from "jsr:@supabase/supabase-js@2.49.8";
 
-const client = () => createClient(
-  Deno.env.get("SUPABASE_URL"),
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
-);
+const TABLE = "kv_store_47828790";
+
+function getRequiredEnv(name: "SUPABASE_URL" | "SUPABASE_SERVICE_ROLE_KEY"): string {
+  const value = Deno.env.get(name);
+  if (!value) {
+    throw new Error(
+      `Missing required environment variable: ${name}. ` +
+        `Ensure your .env is present and you run Deno with --allow-env and --env-file.`,
+    );
+  }
+  return value;
+}
+
+let _supabase:
+  | ReturnType<typeof createClient>
+  | null = null;
+let _loggedConnected = false;
+
+function supabase() {
+  if (_supabase) return _supabase;
+
+  const url = getRequiredEnv("SUPABASE_URL");
+  const key = getRequiredEnv("SUPABASE_SERVICE_ROLE_KEY");
+  _supabase = createClient(url, key);
+
+  if (!_loggedConnected) {
+    _loggedConnected = true;
+    console.log("Supabase connected");
+  }
+
+  return _supabase;
+}
 
 // Set stores a key-value pair in the database.
 export const set = async (key: string, value: any): Promise<void> => {
-  const supabase = client()
-  const { error } = await supabase.from("kv_store_47828790").upsert({
+  const { error } = await supabase().from(TABLE).upsert({
     key,
-    value
+    value,
   });
   if (error) {
-    throw new Error(error.message);
+    throw new Error(`kv_store.set failed: ${error.message}`);
   }
 };
 
 // Get retrieves a key-value pair from the database.
 export const get = async (key: string): Promise<any> => {
-  const supabase = client()
-  const { data, error } = await supabase.from("kv_store_47828790").select("value").eq("key", key).maybeSingle();
+  const { data, error } = await supabase().from(TABLE).select("value").eq("key", key).maybeSingle();
   if (error) {
-    throw new Error(error.message);
+    throw new Error(`kv_store.get failed: ${error.message}`);
   }
   return data?.value;
 };
 
 // Delete deletes a key-value pair from the database.
 export const del = async (key: string): Promise<void> => {
-  const supabase = client()
-  const { error } = await supabase.from("kv_store_47828790").delete().eq("key", key);
+  const { error } = await supabase().from(TABLE).delete().eq("key", key);
   if (error) {
-    throw new Error(error.message);
+    throw new Error(`kv_store.del failed: ${error.message}`);
   }
 };
 
 // Sets multiple key-value pairs in the database.
 export const mset = async (keys: string[], values: any[]): Promise<void> => {
-  const supabase = client()
-  const { error } = await supabase.from("kv_store_47828790").upsert(keys.map((k, i) => ({ key: k, value: values[i] })));
+  if (keys.length !== values.length) {
+    throw new Error("kv_store.mset failed: keys and values length mismatch");
+  }
+  const rows = keys.map((k, i) => ({ key: k, value: values[i] }));
+  const { error } = await supabase().from(TABLE).upsert(rows);
   if (error) {
-    throw new Error(error.message);
+    throw new Error(`kv_store.mset failed: ${error.message}`);
   }
 };
 
 // Gets multiple key-value pairs from the database.
 export const mget = async (keys: string[]): Promise<any[]> => {
-  const supabase = client()
-  const { data, error } = await supabase.from("kv_store_47828790").select("value").in("key", keys);
+  if (keys.length === 0) return [];
+  const { data, error } = await supabase()
+    .from(TABLE)
+    .select("key, value")
+    .in("key", keys);
   if (error) {
-    throw new Error(error.message);
+    throw new Error(`kv_store.mget failed: ${error.message}`);
   }
-  return data?.map((d) => d.value) ?? [];
+  const byKey = new Map<string, any>((data ?? []).map((r) => [r.key, r.value]));
+  return keys.map((k) => byKey.get(k));
 };
 
 // Deletes multiple key-value pairs from the database.
 export const mdel = async (keys: string[]): Promise<void> => {
-  const supabase = client()
-  const { error } = await supabase.from("kv_store_47828790").delete().in("key", keys);
+  if (keys.length === 0) return;
+  const { error } = await supabase().from(TABLE).delete().in("key", keys);
   if (error) {
-    throw new Error(error.message);
+    throw new Error(`kv_store.mdel failed: ${error.message}`);
   }
 };
 
 // Search for key-value pairs by prefix.
 export const getByPrefix = async (prefix: string): Promise<any[]> => {
-  const supabase = client()
-  const { data, error } = await supabase.from("kv_store_47828790").select("key, value").like("key", prefix + "%");
+  const { data, error } = await supabase()
+    .from(TABLE)
+    .select("key, value")
+    .like("key", `${prefix}%`);
   if (error) {
-    throw new Error(error.message);
+    throw new Error(`kv_store.getByPrefix failed: ${error.message}`);
   }
-  return data?.map((d) => d.value) ?? [];
+  return data ?? [];
 };

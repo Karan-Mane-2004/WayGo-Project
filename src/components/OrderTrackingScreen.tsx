@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { 
   ArrowLeft, Package, Truck, CheckCircle, MapPin, 
@@ -17,7 +17,7 @@ interface Order {
   to: string;
   distance: string;
   amount: string;
-  status: 'pickup' | 'confirmed' | 'in-transit' | 'delivered' | 'cancelled';
+  status: 'pending' | 'assigned' | 'pickup' | 'confirmed' | 'in-transit' | 'delivered' | 'cancelled';
   time: string;
   date: string;
   bookingTime: Date;
@@ -44,7 +44,11 @@ interface TrackingStep {
 }
 
 export function OrderTrackingScreen({ order, onClose }: OrderTrackingScreenProps) {
-  const [currentStatus, setCurrentStatus] = useState(order.status);
+  const [currentStatus, setCurrentStatus] = useState(() => {
+    if (order.status === 'pending') return 'confirmed';
+    if (order.status === 'assigned') return 'pickup';
+    return order.status;
+  });
   const [estimatedTime, setEstimatedTime] = useState('30-45 mins');
 
   // Simulate realistic status updates

@@ -4,6 +4,23 @@ import { logger } from "npm:hono/logger";
 import * as kv from "./kv_store.tsx";
 const app = new Hono();
 
+function getRequiredEnv(name: "SUPABASE_URL" | "SUPABASE_SERVICE_ROLE_KEY"): string {
+  const value = Deno.env.get(name);
+  if (!value) {
+    throw new Error(
+      `Missing required environment variable: ${name}. ` +
+        `Create a root .env and run with: --allow-env --env-file=../../../../.env`,
+    );
+  }
+  return value;
+}
+
+function validateEnv() {
+  // Fail fast with a clear error before the server starts.
+  getRequiredEnv("SUPABASE_URL");
+  getRequiredEnv("SUPABASE_SERVICE_ROLE_KEY");
+}
+
 // Enable logger
 app.use('*', logger(console.log));
 
@@ -18,6 +35,17 @@ app.use(
     maxAge: 600,
   }),
 );
+
+app.onError((err, c) => {
+  console.error("Unhandled server error:", err);
+  return c.json(
+    {
+      success: false,
+      error: err instanceof Error ? err.message : "Unknown server error",
+    },
+    500,
+  );
+});
 
 // Initialize demo accounts on server startup
 async function initializeDemoAccounts() {
@@ -96,6 +124,31 @@ async function initializeDemoAccounts() {
 
 // Initialize demo accounts
 initializeDemoAccounts().catch(console.error);
+
+// Root health check endpoint (local dev + generic monitoring)
+app.get("/health", (c) => {
+  return c.json({ status: "ok" });
+});
+
+// DB connectivity check endpoint
+app.get("/test-db", async (c) => {
+  const key = `test:${Date.now()}`;
+  const payload = { ok: true, at: new Date().toISOString() };
+  try {
+    await kv.set(key, payload);
+    const value = await kv.get(key);
+    return c.json({ success: true, key, value });
+  } catch (err) {
+    console.error("DB test failed:", err);
+    return c.json(
+      {
+        success: false,
+        error: err instanceof Error ? err.message : "DB test failed",
+      },
+      500,
+    );
+  }
+});
 
 // Health check endpoint
 app.get("/make-server-47828790/health", (c) => {
@@ -581,4 +634,24 @@ app.delete("/make-server-47828790/admin/users/:userId", async (c) => {
   }
 });
 
-Deno.serve(app.fetch);
+async function verifyDbOnStartup() {
+  const key = "__startup_sample__";
+  const payload = { boot: true, at: new Date().toISOString() };
+  try {
+    await kv.set(key, payload);
+    const value = await kv.get(key);
+    console.log("✅ Database connection verified:", { key, value });
+  } catch (err) {
+    console.error(
+      "❌ Database connection verification failed. Check Supabase env vars and table permissions.",
+    );
+    console.error(err);
+  }
+}
+
+validateEnv();
+await verifyDbOnStartup();
+
+const PORT = 8000;
+console.log(`Server running on http://localhost:${PORT}`);
+Deno.serve({ port: PORT, hostname: "0.0.0.0" }, app.fetch);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Package, MapPin, Calendar, DollarSign, Star, 
@@ -22,7 +22,7 @@ interface Order {
   date: string;
   time: string;
   amount: string;
-  status: 'delivered' | 'cancelled' | 'in-transit' | 'confirmed';
+  status: 'pending' | 'assigned' | 'pickup' | 'delivered' | 'cancelled' | 'in-transit' | 'confirmed';
   rating?: number;
   paymentMethod: string;
   driverName?: string;
@@ -83,7 +83,8 @@ export function OrderHistory({ orders, onBack, onTrackOrder, onRateOrder }: Orde
         {/* Filter Tabs */}
         <div className="flex gap-2">
           {[
-            { key: 'all', label: 'All Orders' },
+          
+          { key: 'all', label: 'All Orders' },
             { key: 'delivered', label: 'Delivered' },
             { key: 'cancelled', label: 'Cancelled' },
             { key: 'in-transit', label: 'In Transit' },

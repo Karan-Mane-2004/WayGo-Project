@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { SplashScreen } from './components/SplashScreen';
 import { LoginPage } from './components/LoginPage';
@@ -18,6 +18,7 @@ import { OrderTrackingScreen } from './components/OrderTrackingScreen';
 import { DriverDashboard } from './components/DriverDashboard';
 import { AdminDashboard } from './components/AdminDashboard';
 import { orderApi, userApi } from './utils/api';
+import { getHealth } from './services/api';
 
 interface Order {
   id: string;
@@ -52,6 +53,29 @@ export default function App() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [activeScreen, setActiveScreen] = useState('home');
   const [trackingOrder, setTrackingOrder] = useState<Order | null>(null);
+  const [serverHealth, setServerHealth] = useState<
+    { status: 'ok' } | { status: 'error'; message: string } | null
+  >(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await getHealth();
+        if (!cancelled) setServerHealth(res?.status === 'ok' ? { status: 'ok' } : { status: 'error', message: 'Unexpected response' });
+      } catch (err) {
+        if (!cancelled) {
+          setServerHealth({
+            status: 'error',
+            message: err instanceof Error ? err.message : 'Failed to reach backend',
+          });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Real-time order updates for customers
   useEffect(() => {
@@ -189,6 +213,15 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
+      {serverHealth?.status === 'ok' ? (
+        <div className="fixed top-3 right-3 z-50 rounded-full bg-emerald-600/90 px-3 py-1 text-xs font-semibold text-white shadow">
+          Server Connected ✅
+        </div>
+      ) : serverHealth?.status === 'error' ? (
+        <div className="fixed top-3 right-3 z-50 rounded-full bg-rose-600/90 px-3 py-1 text-xs font-semibold text-white shadow">
+          Server Offline
+        </div>
+      ) : null}
       <AnimatePresence mode="wait">
         {showSplash ? (
           <SplashScreen key="splash" onComplete={() => setShowSplash(false)} />
@@ -219,7 +252,7 @@ export default function App() {
         ) : trackingOrder ? (
           <OrderTrackingScreen
             key="tracking"
-            order={trackingOrder}
+            order={trackingOrder as any}
             onClose={handleCloseTracking}
           />
         ) : (
@@ -243,7 +276,7 @@ export default function App() {
             )}
             {activeScreen === 'orders' && (
               <OrderHistory 
-                orders={orders}
+                orders={orders as any}
                 onBack={() => handleNavigate('home')}
                 onTrackOrder={handleTrackOrder}
                 onRateOrder={handleRateOrder}
